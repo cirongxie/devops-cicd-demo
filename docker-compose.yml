@@ -1,0 +1,8 @@
+# 本地一键启动(答辩演示用)
+# 用法: docker compose up --build
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    container_name: cicd-demo

@@ -1,0 +1,83 @@
+# ============================================================
+# CI/CD 流水线配置(课程设计核心交付物)
+# 触发条件:push 到 main 分支
+# 流程:拉代码 → 编译后端 → 构建前端 → 打 Docker 镜像 → 推到 GHCR
+# ============================================================
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+
+env:
+  IMAGE_NAME: ghcr.io/cirongxie/devops-cicd-demo
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 拉取代码
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. 设置 JDK 17(后端编译用)
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # 3. 编译后端(执行 mvn package)
+      - name: Build backend with Maven
+        run: mvn -f backend/pom.xml clean package -DskipTests
+
+      # 4. 设置 Node 20(前端构建用)
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      # 5. 构建前端(npm install + npm run build)
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm install --registry=https://registry.npmmirror.com
+          npm run build
+
+      # 6. 把前端产物塞进后端 static 目录(和 Dockerfile 保持一致)
+      - name: Copy frontend dist into backend static
+        run: cp -r frontend/dist backend/src/main/resources/static
+
+      # 7. 登录 GHCR(用 GitHub 自动提供的 Token,不用额外配 Secret)
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 8. Buildx 准备
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # 9. 打镜像并推送,同时打 latest 和 commit 短 hash 两个标签
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      # 10. 汇总本次构建结果(答辩截图用)
+      - name: Summary
+        run: |
+          echo "## ✅ 流水线执行完成" >> $GITHUB_STEP_SUMMARY
+          echo "- 镜像地址:${{ env.IMAGE_NAME }}:latest" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit:${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- 推送时间:$(date)" >> $GITHUB_STEP_SUMMARY

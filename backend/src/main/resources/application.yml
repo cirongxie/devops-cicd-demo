@@ -1,0 +1,26 @@
+server:
+  port: 8080
+
+spring:
+  # H2 内存数据库配置:应用启动时自动建库建表,关闭后数据清空
+  datasource:
+    url: jdbc:h2:mem:demo;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  # H2 网页控制台(本地调试用,访问 http://localhost:8080/h2-console)
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  jpa:
+    hibernate:
+      ddl-auto: create        # 启动时自动根据实体类建表
+    show-sql: true            # 打印 SQL 日志(报告里截图用)
+    defer-datasource-initialization: true  # 等 JPA 建完表再执行 data.sql
+
+  sql:
+    init:
+      mode: always            # 每次启动都执行 data.sql 造测试数据
